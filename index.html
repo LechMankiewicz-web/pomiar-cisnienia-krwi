@@ -1,0 +1,371 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Jak mierzymy ciśnienie krwi?</title>
+<style>
+:root{
+  --ink:#172033; --muted:#5b6475; --line:#d9dee8; --bg:#f7f8fb;
+  --blue:#5c7cfa; --orange:#f59f00; --green:#37a169;
+  --artery:#b51f2d; --blood:#ef3b46; --cuff:#66758e;
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:var(--bg);color:var(--ink)}
+.wrap{max-width:1180px;margin:auto;padding:24px}
+h1{text-align:center;margin:0 0 6px;font-size:clamp(28px,4vw,46px)}
+.sub{text-align:center;color:var(--muted);font-size:clamp(16px,2vw,21px);margin-bottom:20px}
+.stagebar{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:18px}
+.tab{border:2px solid var(--line);background:#fff;border-radius:14px;padding:12px;text-align:center;cursor:pointer;font-weight:700}
+.tab.active[data-i="0"]{border-color:var(--blue);background:#eef2ff}
+.tab.active[data-i="1"]{border-color:var(--orange);background:#fff7e6}
+.tab.active[data-i="2"]{border-color:var(--green);background:#eefaf3}
+.card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:18px;box-shadow:0 8px 28px rgba(32,39,55,.08)}
+.headline{text-align:center;font-weight:800;font-size:clamp(20px,2.5vw,30px);margin-bottom:10px}
+.explain{text-align:center;min-height:62px;font-size:clamp(16px,2vw,22px);line-height:1.35;max-width:900px;margin:4px auto 8px}
+svg{width:100%;height:auto;display:block}
+.controls{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:16px}
+button{border:0;border-radius:999px;padding:10px 17px;font-weight:700;cursor:pointer;background:#1f2937;color:white;font-size:16px}
+button.secondary{background:#e9edf4;color:#172033}
+.note{margin-top:16px;padding:14px 16px;border-radius:14px;background:#fff;border:1px solid var(--line);font-size:17px;line-height:1.4}
+@media(max-width:700px){.stagebar{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Jak mierzymy ciśnienie krwi?</h1>
+<div class="sub">Powoli wypuszczamy powietrze z mankietu i słuchamy stetoskopem.</div>
+
+<div class="stagebar">
+  <div class="tab active" data-i="0">1. Mankiet mocno napompowany</div>
+  <div class="tab" data-i="1">2. Ciśnienie między skurczowym i rozkurczowym</div>
+  <div class="tab" data-i="2">3. Mankiet słabo napompowany</div>
+</div>
+
+<div class="card">
+<div id="headline" class="headline">Ciśnienie w mankiecie jest większe od skurczowego</div>
+<div id="explain" class="explain">Mankiet ugina ściany tętnicy tak mocno, że jej światło się zamyka. Krew nie płynie, więc w stetoskopie jest cicho.</div>
+
+<svg viewBox="0 0 1100 450" aria-label="Animacja pomiaru ciśnienia krwi">
+  <!-- tissue/arm -->
+  <rect x="85" y="125" width="930" height="200" rx="95" fill="#f0c7a5"/>
+
+  <!-- narrow cuff: visually secondary -->
+  <g id="cuff" opacity="0.86">
+    <rect id="cuffTop" x="360" y="92" width="380" height="46" rx="18" fill="#66758e"/>
+    <rect id="cuffBottom" x="360" y="312" width="380" height="46" rx="18" fill="#66758e"/>
+  </g>
+
+  <!-- pressure arrows -->
+  <g id="pressureArrows" stroke="#ffffff" stroke-width="7" fill="none" stroke-linecap="round" opacity="0.9">
+    <path d="M455 112 L455 170"/>
+    <path d="M550 112 L550 170"/>
+    <path d="M645 112 L645 170"/>
+    <path d="M455 338 L455 280"/>
+    <path d="M550 338 L550 280"/>
+    <path d="M645 338 L645 280"/>
+  </g>
+
+  <!-- artery wall: upper and lower boundaries bend inward -->
+  <path id="upperWall" d="M120 200 C320 200,420 200,550 200 C680 200,780 200,980 200"
+        fill="none" stroke="#a31724" stroke-width="12" stroke-linecap="round"/>
+  <path id="lowerWall" d="M120 250 C320 250,420 250,550 250 C680 250,780 250,980 250"
+        fill="none" stroke="#a31724" stroke-width="12" stroke-linecap="round"/>
+
+  <!-- blood-filled lumen -->
+  <path id="bloodBand"
+        d="M120 206
+           C320 206,420 206,550 206
+           C680 206,780 206,980 206
+           L980 244
+           C780 244,680 244,550 244
+           C420 244,320 244,120 244 Z"
+        fill="#ef3b46"/>
+
+  <!-- flow particles -->
+  <g id="flow"></g>
+
+  <!-- sound waves -->
+  <g id="sound" transform="translate(918,350)" fill="none" stroke="#f59f00" stroke-width="8" stroke-linecap="round" opacity="0">
+    <path d="M0 -22 Q24 0 0 22"/>
+    <path d="M20 -38 Q58 0 20 38"/>
+    <path d="M43 -53 Q92 0 43 53"/>
+  </g>
+
+  <!-- stethoscope -->
+  <g transform="translate(820,318)" stroke="#222" stroke-width="8" fill="none" stroke-linecap="round">
+    <path d="M0 0 C0 38,48 38,48 0"/>
+    <path d="M48 0 C48 38,96 38,96 0"/>
+    <path d="M48 36 L48 76"/>
+    <circle cx="48" cy="90" r="13" fill="#fff"/>
+  </g>
+
+  <text id="phaseLabel" x="550" y="48" text-anchor="middle" font-size="27" font-weight="800" fill="#172033"></text>
+<text id="flowLabel" x="550" y="420" text-anchor="middle" font-size="28" font-weight="700" fill="#172033">
+    Brak przepływu — brak dźwięków
+  </text>
+</svg>
+
+<div class="controls">
+<button id="prev" class="secondary">← Poprzedni etap</button>
+<button id="play">▶ Odtwórz cały pomiar</button>
+<button id="soundToggle" class="secondary">🔇 Włącz dźwięk</button>
+<button id="next" class="secondary">Następny etap →</button>
+</div>
+</div>
+
+<div class="note">
+<strong>Najważniejsze:</strong> dźwięki słyszymy tylko wtedy, gdy ciśnienie w mankiecie jest
+<strong>mniejsze od ciśnienia skurczowego, ale większe od rozkurczowego</strong>.
+Wtedy tętnica otwiera się podczas skurczu serca, a podczas rozkurczu znów zostaje bardziej ugięta przez mankiet. Przy małym ucisku krew płynie przez cały czas: szybciej podczas skurczu i wolniej podczas rozkurczu.
+</div>
+</div>
+
+<div class="note"><strong>Dźwięk:</strong> po włączeniu przyciskiem krótkie stuknięcie pojawia się tylko w etapie 2 — w chwili, gdy ciśnienie krwi podczas skurczu otwiera uciśniętą tętnicę.</div>
+
+<div class="note">
+<strong>Analogia do sprężyny:</strong> tętnica jest elastyczna. Podczas skurczu serca trochę się rozciąga, a podczas rozkurczu wraca do wcześniejszego kształtu i nadal popycha krew do przodu.
+</div>
+
+<script>
+const stages = [
+  {
+    h:"Ciśnienie w mankiecie jest większe od skurczowego",
+    e:"Mankiet ugina ściany tętnicy tak mocno, że jej światło się zamyka. Krew nie płynie, więc w stetoskopie jest cicho.",
+    upper:"M120 200 C320 200,430 200,500 220 C525 232,575 232,600 220 C670 200,780 200,980 200",
+    lower:"M120 250 C320 250,430 250,500 230 C525 218,575 218,600 230 C670 250,780 250,980 250",
+    blood:"M120 206 C320 206,430 206,500 222 C525 230,575 230,600 222 C670 206,780 206,980 206 L980 244 C780 244,670 244,600 228 C575 220,525 220,500 228 C430 244,320 244,120 244 Z",
+    cuffY:0, flow:false, pulse:false, label:"Brak przepływu — brak dźwięków"
+  },
+  {
+    h:"Ciśnienie w mankiecie jest mniejsze od skurczowego, ale większe od rozkurczowego",
+    e:"Przy skurczu serca ciśnienie krwi na chwilę otwiera zwężoną tętnicę. Podczas rozkurczu przepływ ustaje. Takie kolejne porcje krwi powodują dudnienie.",
+    upper:"M120 200 C320 200,430 200,500 210 C530 218,570 218,600 210 C670 200,780 200,980 200",
+    lower:"M120 250 C320 250,430 250,500 240 C530 232,570 232,600 240 C670 250,780 250,980 250",
+    blood:"M120 206 C320 206,430 206,500 214 C530 220,570 220,600 214 C670 206,780 206,980 206 L980 244 C780 244,670 244,600 236 C570 230,530 230,500 236 C430 244,320 244,120 244 Z",
+    cuffY:18, flow:true, pulse:true, label:"Pulsujący przepływ — słychać dudnienie"
+  },
+  {
+    h:"Ciśnienie w mankiecie jest mniejsze od rozkurczowego",
+    e:"Tętnica pozostaje otwarta przez cały cykl pracy serca. Krew płynie szybciej podczas skurczu i wyraźnie wolniej podczas rozkurczu, ale ani na chwilę się nie zatrzymuje.",
+    upper:"M120 200 C320 200,420 200,550 200 C680 200,780 200,980 200",
+    lower:"M120 250 C320 250,420 250,550 250 C680 250,780 250,980 250",
+    blood:"M120 206 C320 206,420 206,550 206 C680 206,780 206,980 206 L980 244 C780 244,680 244,550 244 C420 244,320 244,120 244 Z",
+    cuffY:36, flow:true, pulse:false, label:"Przepływ szybszy i wolniejszy, ale ciągły — dźwięki znikają"
+  }
+];
+
+let stage=0, timer=null, t0=performance.now();
+const tabs=[...document.querySelectorAll(".tab")];
+const headline=document.getElementById("headline");
+const explain=document.getElementById("explain");
+const cuffTop=document.getElementById("cuffTop");
+const cuffBottom=document.getElementById("cuffBottom");
+const upperWall=document.getElementById("upperWall");
+const lowerWall=document.getElementById("lowerWall");
+const bloodBand=document.getElementById("bloodBand");
+const sound=document.getElementById("sound");
+const flow=document.getElementById("flow");
+const flowLabel=document.getElementById("flowLabel");
+const playBtn=document.getElementById("play");
+const phaseLabel=document.getElementById("phaseLabel");
+const soundToggle=document.getElementById("soundToggle");
+let audioCtx=null;
+let soundEnabled=false;
+let previousStage2Open=false;
+let lastNow=performance.now();
+const particlePos=[];
+
+for(let i=0;i<14;i++){
+  const c=document.createElementNS("http://www.w3.org/2000/svg","circle");
+  c.setAttribute("r","6.5");
+  c.setAttribute("fill","#ffd7d9");
+  c.dataset.base=130+i*62;
+  particlePos.push(130+i*62);
+  flow.appendChild(c);
+}
+
+
+function ensureAudio(){
+  if(!audioCtx){
+    audioCtx=new (window.AudioContext || window.webkitAudioContext)();
+  }
+  if(audioCtx.state==="suspended") audioCtx.resume();
+}
+
+function playKorotkoffTap(){
+  if(!soundEnabled || !audioCtx) return;
+
+  const now=audioCtx.currentTime;
+
+  // Krótkie, przytłumione "stuknięcie":
+  // niski impuls + odrobina filtrowanego szumu.
+  const osc=audioCtx.createOscillator();
+  const gain=audioCtx.createGain();
+  osc.type="sine";
+  osc.frequency.setValueAtTime(95,now);
+  osc.frequency.exponentialRampToValueAtTime(62,now+0.075);
+  gain.gain.setValueAtTime(0.0001,now);
+  gain.gain.exponentialRampToValueAtTime(0.34,now+0.004);
+  gain.gain.exponentialRampToValueAtTime(0.0001,now+0.11);
+  osc.connect(gain).connect(audioCtx.destination);
+  osc.start(now);
+  osc.stop(now+0.12);
+
+  const buffer=audioCtx.createBuffer(1,Math.floor(audioCtx.sampleRate*0.045),audioCtx.sampleRate);
+  const data=buffer.getChannelData(0);
+  for(let i=0;i<data.length;i++){
+    data[i]=(Math.random()*2-1)*Math.exp(-i/(data.length*0.19));
+  }
+  const noise=audioCtx.createBufferSource();
+  const filter=audioCtx.createBiquadFilter();
+  const noiseGain=audioCtx.createGain();
+  noise.buffer=buffer;
+  filter.type="bandpass";
+  filter.frequency.value=180;
+  filter.Q.value=1.2;
+  noiseGain.gain.value=0.11;
+  noise.connect(filter).connect(noiseGain).connect(audioCtx.destination);
+  noise.start(now);
+}
+
+soundToggle.onclick=()=>{
+  ensureAudio();
+  soundEnabled=!soundEnabled;
+  soundToggle.textContent=soundEnabled ? "🔊 Dźwięk włączony" : "🔇 Włącz dźwięk";
+};
+
+function render(){
+  const s=stages[stage];
+  tabs.forEach((t,i)=>t.classList.toggle("active",i===stage));
+  headline.textContent=s.h; explain.textContent=s.e; flowLabel.textContent=s.label;
+  cuffTop.setAttribute("y",92-s.cuffY);
+  cuffBottom.setAttribute("y",312+s.cuffY);
+  upperWall.setAttribute("d",s.upper);
+  lowerWall.setAttribute("d",s.lower);
+  bloodBand.setAttribute("d",s.blood);
+  [...flow.children].forEach(c=>c.style.display=s.flow?"block":"none");
+  sound.setAttribute("opacity",s.pulse?"1":"0");
+}
+
+function setStage(i){
+  stage=(i+3)%3;
+  previousStage2Open=false;
+  for(let j=0;j<particlePos.length;j++) particlePos[j]=130+j*62;
+  lastNow=performance.now();
+  render();
+}
+function stop(){if(timer){clearInterval(timer);timer=null}playBtn.textContent="▶ Odtwórz cały pomiar"}
+
+tabs.forEach((t,i)=>t.onclick=()=>{stop();setStage(i)});
+document.getElementById("prev").onclick=()=>{stop();setStage(stage-1)};
+document.getElementById("next").onclick=()=>{stop();setStage(stage+1)};
+playBtn.onclick=()=>{
+  if(timer){stop();return}
+  setStage(0); playBtn.textContent="⏸ Zatrzymaj";
+  timer=setInterval(()=>{if(stage===2){stop();return}setStage(stage+1)},3600);
+};
+
+function animate(now){
+  const dt=Math.min((now-lastNow)/1000,0.05);
+  lastNow=now;
+  const time=now/1000;
+
+  let currentSpeed=0;
+  let phaseText="";
+  let pulse=0;
+
+  if(stage===1){
+    // ETAP 2:
+    // ciśnienie w mankiecie jest między skurczowym i rozkurczowym.
+    // Przez część cyklu tętnica jest zamknięta i przepływ naprawdę ustaje.
+    const s=Math.sin(time*2*Math.PI*0.9);
+
+    const stage2Open=s>0.20;
+    if(stage2Open && !previousStage2Open){
+      playKorotkoffTap();
+    }
+    previousStage2Open=stage2Open;
+
+    if(stage2Open){
+      // krótka faza przepływu podczas skurczu
+      pulse=(s-0.20)/0.80;
+      currentSpeed=90+210*Math.pow(pulse,1.8);
+      const labelPulse=(1+Math.sin(time*2*Math.PI*0.45))/2;
+      phaseText=labelPulse>0.5
+        ? "SKURCZ — krew przeciska się przez tętnicę"
+        : "ROZKURCZ — tętnica zamknięta, przepływ ustaje";
+      sound.style.opacity=.25+.75*pulse;
+    }else{
+      // rozkurcz: ciśnienie krwi spada poniżej ciśnienia mankietu
+      currentSpeed=0;
+      const labelPulse=(1+Math.sin(time*2*Math.PI*0.45))/2;
+      phaseText=labelPulse>0.5
+        ? "SKURCZ — krew przeciska się przez tętnicę"
+        : "ROZKURCZ — tętnica zamknięta, przepływ ustaje";
+      sound.style.opacity=0;
+    }
+
+  }else if(stage===2){
+    previousStage2Open=false;
+    // ETAP 3:
+    // ciśnienie w mankiecie jest mniejsze od rozkurczowego.
+    // Tętnica pozostaje otwarta przez cały cykl:
+    // przepływ zwalnia, ale nigdy nie spada do zera.
+    pulse=(1+Math.sin(time*2*Math.PI*0.85))/2;
+
+    const minSpeed=38;   // wolny, ale wyraźnie widoczny przepływ w rozkurczu
+    const maxSpeed=220;  // szybki przepływ w skurczu
+    currentSpeed=minSpeed+(maxSpeed-minSpeed)*Math.pow(pulse,1.7);
+
+    const labelPulse=(1+Math.sin(time*2*Math.PI*0.425))/2;
+    phaseText = labelPulse>0.5
+      ? "SKURCZ — krew płynie szybko"
+      : "ROZKURCZ — krew płynie wolniej, ale nadal płynie";
+
+    sound.style.opacity=0;
+
+    // Delikatna praca sprężystych ścian tętnicy.
+    const wallShift=4.5*pulse;
+    upperWall.setAttribute("d",`M120 ${200-wallShift} C320 ${200-wallShift},420 ${200-wallShift},550 ${200-wallShift} C680 ${200-wallShift},780 ${200-wallShift},980 ${200-wallShift}`);
+    lowerWall.setAttribute("d",`M120 ${250+wallShift} C320 ${250+wallShift},420 ${250+wallShift},550 ${250+wallShift} C680 ${250+wallShift},780 ${250+wallShift},980 ${250+wallShift}`);
+    bloodBand.setAttribute("d",`M120 ${206-wallShift} C320 ${206-wallShift},420 ${206-wallShift},550 ${206-wallShift} C680 ${206-wallShift},780 ${206-wallShift},980 ${206-wallShift} L980 ${244+wallShift} C780 ${244+wallShift},680 ${244+wallShift},550 ${244+wallShift} C420 ${244+wallShift},320 ${244+wallShift},120 ${244+wallShift} Z`);
+
+  }else{
+    previousStage2Open=false;
+    // ETAP 1: tętnica całkowicie zamknięta.
+    currentSpeed=0;
+    phaseText="";
+    sound.style.opacity=0;
+  }
+
+  phaseLabel.textContent=phaseText;
+
+  [...flow.children].forEach((c,i)=>{
+    if(stage===0){
+      c.setAttribute("cx",particlePos[i]);
+      c.setAttribute("cy",225);
+      return;
+    }
+
+    particlePos[i]+=currentSpeed*dt;
+    if(particlePos[i]>980){
+      particlePos[i]=120+(particlePos[i]-980);
+    }
+
+    let y=225;
+    if(stage===1){
+      y=225+8*Math.sin((particlePos[i]-500)/90)*Math.exp(-Math.pow((particlePos[i]-550)/170,2));
+    }
+
+    c.setAttribute("cx",particlePos[i]);
+    c.setAttribute("cy",y);
+  });
+
+  requestAnimationFrame(animate);
+}
+render();
+requestAnimationFrame(animate);
+</script>
+</body>
+</html>
